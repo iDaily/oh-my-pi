@@ -1,0 +1,1 @@
+Recall one user turn in the current session. `entryId` must be that user message. The tool asks the user to confirm, then removes that prompt and everything after it, restores journaled text edits, and returns the prompt to the composer. Shell, eval, fetch, debugger, and subagent side effects are reported as irreversible. Never claim confirmation yourself.

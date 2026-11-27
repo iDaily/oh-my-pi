@@ -47,6 +47,8 @@ import type {
 	RpcHostToolUpdate,
 	RpcLiveFrame,
 	RpcNavigateTreeResult,
+	RpcRecallPlan,
+	RpcRecallResult,
 	RpcOpenSessionResult,
 	RpcPromptResultFrame,
 	RpcRemoveQueuedMessageResult,
@@ -1347,6 +1349,16 @@ export class RpcClient {
 		// A branch summary is a model call; it ends early only through `abortBranchSummary`.
 		return this.#getData(await this.#send({ type: "navigate_tree", entryId, ...options }, 600_000));
 	}
+	/** Preview the consequences of recalling a user turn without mutating the session. */
+	async recallPreview(entryId: string): Promise<RpcRecallPlan> {
+		return this.#getData(await this.#send({ type: "recall_preview", entryId }));
+	}
+
+	/** Recall a user turn after the host has shown the preview and received confirmation. */
+	async recall(entryId: string): Promise<RpcRecallResult> {
+		return this.#getData(await this.#send({ type: "recall", entryId }, 600_000));
+	}
+
 
 	/** Stop a running `navigateTree` summary; that navigation resolves `{ cancelled: true, aborted: true }`. */
 	async abortBranchSummary(): Promise<void> {

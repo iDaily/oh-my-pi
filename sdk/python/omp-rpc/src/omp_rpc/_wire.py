@@ -590,6 +590,40 @@ class MentionCandidate:
     label: str
     group: str
     description: str | None = None
+class RecallFileAction:
+    path: str
+    action: Literal["restore", "delete"]
+    added: int
+    removed: int
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class RecallWarning:
+    tool: str
+    summary: str
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class RecallFileFailure:
+    path: str
+    error: str
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class RecallPlan:
+    entry_id: str
+    turns: int
+    files: tuple[RecallFileAction, ...]
+    warnings: tuple[RecallWarning, ...]
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class RecallResult:
+    cancelled: bool
+    plan: RecallPlan
+    restored: tuple[RecallFileAction, ...]
+    failed: tuple[RecallFileFailure, ...]
+    editor_text: str | None = None
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
@@ -2116,6 +2150,14 @@ class GetSessionLeaseResult:
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
+class RecallPreviewResult:
+    entry_id: str
+    turns: int
+    files: tuple[RecallFileAction, ...]
+    warnings: tuple[RecallWarning, ...]
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
 class LogoutResult:
     remaining_source: str | None = None
     sign_out_error: str | None = None
@@ -2393,6 +2435,50 @@ def parse_mention_candidate(value: object, path: str = "MentionCandidate") -> Me
         label=required(payload, "label", decode_str, path),
         group=required(payload, "group", decode_str, path),
         description=optional(payload, "description", decode_str, path),
+def parse_recall_file_action(value: object, path: str = "RecallFileAction") -> RecallFileAction:
+    payload = expect_object(value, path)
+    return RecallFileAction(
+        path=required(payload, "path", decode_str, path),
+        action=required(payload, "action", cast('Decoder[Literal["restore", "delete"]]', literal(frozenset({"restore", "delete"}))), path),
+        added=required(payload, "added", decode_int, path),
+        removed=required(payload, "removed", decode_int, path),
+    )
+
+
+def parse_recall_warning(value: object, path: str = "RecallWarning") -> RecallWarning:
+    payload = expect_object(value, path)
+    return RecallWarning(
+        tool=required(payload, "tool", decode_str, path),
+        summary=required(payload, "summary", decode_str, path),
+    )
+
+
+def parse_recall_file_failure(value: object, path: str = "RecallFileFailure") -> RecallFileFailure:
+    payload = expect_object(value, path)
+    return RecallFileFailure(
+        path=required(payload, "path", decode_str, path),
+        error=required(payload, "error", decode_str, path),
+    )
+
+
+def parse_recall_plan(value: object, path: str = "RecallPlan") -> RecallPlan:
+    payload = expect_object(value, path)
+    return RecallPlan(
+        entry_id=required(payload, "entryId", decode_str, path),
+        turns=required(payload, "turns", decode_int, path),
+        files=required(payload, "files", array(parse_recall_file_action), path),
+        warnings=required(payload, "warnings", array(parse_recall_warning), path),
+    )
+
+
+def parse_recall_result(value: object, path: str = "RecallResult") -> RecallResult:
+    payload = expect_object(value, path)
+    return RecallResult(
+        cancelled=required(payload, "cancelled", decode_bool, path),
+        plan=required(payload, "plan", parse_recall_plan, path),
+        restored=required(payload, "restored", array(parse_recall_file_action), path),
+        failed=required(payload, "failed", array(parse_recall_file_failure), path),
+        editor_text=optional(payload, "editorText", decode_str, path),
     )
 
 
@@ -4057,6 +4143,16 @@ def parse_get_session_lease_result(value: object, path: str = "GetSessionLeaseRe
     )
 
 
+def parse_recall_preview_result(value: object, path: str = "RecallPreviewResult") -> RecallPreviewResult:
+    payload = expect_object(value, path)
+    return RecallPreviewResult(
+        entry_id=required(payload, "entryId", decode_str, path),
+        turns=required(payload, "turns", decode_int, path),
+        files=required(payload, "files", array(parse_recall_file_action), path),
+        warnings=required(payload, "warnings", array(parse_recall_warning), path),
+    )
+
+
 def parse_logout_result(value: object, path: str = "LogoutResult") -> LogoutResult:
     payload = expect_object(value, path)
     return LogoutResult(
@@ -4653,6 +4749,18 @@ class WireClient:
             params["modelId"] = model_id
         return parse_cancellation_result(self._command("switch_session", params), "switch_session")
 
+    def recall_preview(self, entry_id: str) -> RecallPreviewResult:
+        """Preview in-place recall consequences without changing the session."""
+        params: dict[str, object] = {}
+        params["entryId"] = entry_id
+        return parse_recall_preview_result(self._command("recall_preview", params), "recall_preview")
+
+    def recall(self, entry_id: str) -> RecallResult:
+        """Recall a user turn in place after the host has shown and confirmed the preview."""
+        params: dict[str, object] = {}
+        params["entryId"] = entry_id
+        return parse_recall_result(self._command("recall", params, timeout=600), "recall")
+
     def branch(self, entry_id: str, *, interrupt: bool | None = None) -> BranchResult:
         """Branch the session at an entry."""
         params: dict[str, object] = {}
@@ -5207,6 +5315,12 @@ __all__ = [
     "QueuedMessageQueue",
     "QueuedMessagesState",
     "ReadyEvent",
+    "RecallFileAction",
+    "RecallFileFailure",
+    "RecallPlan",
+    "RecallPreviewResult",
+    "RecallResult",
+    "RecallWarning",
     "RedactedThinkingContent",
     "RemoveQueuedMessageResult",
     "RestoredQueuedMessage",
@@ -5431,6 +5545,12 @@ __all__ = [
     "parse_queue_update_event",
     "parse_queued_messages_state",
     "parse_ready_event",
+    "parse_recall_file_action",
+    "parse_recall_file_failure",
+    "parse_recall_plan",
+    "parse_recall_preview_result",
+    "parse_recall_result",
+    "parse_recall_warning",
     "parse_redacted_thinking_content",
     "parse_remove_queued_message_result",
     "parse_restored_queued_message",

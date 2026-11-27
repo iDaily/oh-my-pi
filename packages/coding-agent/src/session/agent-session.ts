@@ -560,6 +560,15 @@ import {
 	SessionAdvisors,
 	type SessionAdvisorsHost,
 } from "./session-advisors";
+import { ChangeJournal } from "../commit/selective/journal";
+import {
+	applyRecallFiles,
+	confirmRecall,
+	publicRecallPlan,
+	type RecallFileFailure,
+	type RecallPlan,
+	planRecall,
+} from "./recall";
 import type { SessionContext, TranscriptSessionContextOptions } from "./session-context";
 import { buildSessionContext, getRestorableSessionModels, isTranscriptEntry } from "./session-context";
 import {
@@ -17031,6 +17040,58 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 				else this.#advisors.reattachRecorderFeeds();
 			}
 		}
+	}
+
+	async previewRecall(entryId: string): Promise<RecallPlan> {
+		if (this.isBusyForSnapshot || this.isCompacting || this.isBackgroundCompacting) {
+			throw new SessionBusyError("preview recall for the session");
+		}
+		const artifactsDir = this.sessionManager.getArtifactsDir();
+		const planned = await planRecall({
+			branch: this.sessionManager.getBranch(),
+			entryId,
+			journal: artifactsDir ? ChangeJournal.at(artifactsDir) : null,
+		});
+		return publicRecallPlan(planned.plan);
+	}
+
+	
+	async recallTurn(
+		entryId: string,
+		options: { confirmed?: boolean; context?: AgentToolContext } = {},
+	): Promise<{
+		cancelled: boolean;
+		plan: RecallPlan;
+		editorText?: string;
+		editorImages?: ImageContent[];
+		restored: RecallPlan["files"];
+		failed: RecallFileFailure[];
+	}> {
+		if (this.isBusyForSnapshot || this.isCompacting || this.isBackgroundCompacting) {
+			throw new SessionBusyError("recall the session");
+		}
+		const planned = await planRecall({
+			branch: this.sessionManager.getBranch(),
+			entryId,
+			journal: this.sessionManager.getArtifactsDir()
+				? ChangeJournal.at(this.sessionManager.getArtifactsDir()!)
+				: null,
+		});
+		const confirmed = options.confirmed === true || (await confirmRecall(options.context, planned.plan));
+		if (!confirmed) return { cancelled: true, plan: publicRecallPlan(planned.plan), restored: [], failed: [] };
+		const moved = await this.navigateTree(entryId, { summarize: false, requireIdle: true });
+		if (moved.cancelled) return { cancelled: true, plan: publicRecallPlan(planned.plan), restored: [], failed: [] };
+		const failed = await applyRecallFiles(planned.restores);
+		const failedPaths = new Set(failed.map(failure => failure.path));
+		const restored = planned.plan.files.filter(file => !failedPaths.has(file.path));
+		return {
+			cancelled: false,
+			plan: publicRecallPlan(planned.plan),
+			editorText: moved.editorText,
+			editorImages: moved.editorImages,
+			restored: publicRecallPlan({ ...planned.plan, files: restored }).files,
+			failed: failed.map(failure => ({ ...failure, path: path.basename(failure.path) })),
+		};
 	}
 
 	// =========================================================================

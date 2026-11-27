@@ -2962,6 +2962,45 @@ impl SubagentSubscriptionLevel {
 	}
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallFileAction {
+	pub path: String,
+	pub action: RecallFileActionAction,
+	pub added: i64,
+	pub removed: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallWarning {
+	pub tool: String,
+	pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallFileFailure {
+	pub path: String,
+	pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallPlan {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+	pub turns: i64,
+	pub files: Vec<RecallFileAction>,
+	pub warnings: Vec<RecallWarning>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallResult {
+	pub cancelled: bool,
+	pub plan: RecallPlan,
+	pub restored: Vec<RecallFileAction>,
+	pub failed: Vec<RecallFileFailure>,
+	#[serde(rename = "editorText", default, skip_serializing_if = "Option::is_none")]
+	pub editor_text: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AgentSource {
 	#[serde(rename = "bundled")]
@@ -6356,6 +6395,27 @@ pub struct SwitchSessionParams {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallPreviewParams {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallPreviewResult {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+	pub turns: i64,
+	pub files: Vec<RecallFileAction>,
+	pub warnings: Vec<RecallWarning>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallParams {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BranchParams {
 	#[serde(rename = "entryId")]
 	pub entry_id: String,
@@ -6730,6 +6790,24 @@ impl AssistantErrorEventReason {
 		match self {
 			Self::Aborted => "aborted",
 			Self::Error => "error",
+		}
+	}
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum RecallFileActionAction {
+	#[serde(rename = "restore")]
+	Restore,
+	#[serde(rename = "delete")]
+	Delete,
+}
+
+impl RecallFileActionAction {
+	/// Wire value.
+	pub fn as_str(self) -> &'static str {
+		match self {
+			Self::Restore => "restore",
+			Self::Delete => "delete",
 		}
 	}
 }
@@ -8428,6 +8506,40 @@ impl Command for SwitchSessionCommand {
 
 	fn decode(data: Option<Value>) -> Result<Self::Output, serde_json::Error> {
 		serde_json::from_value::<CancellationResult>(data.unwrap_or_else(|| Value::Object(Map::new())))
+	}
+}
+
+/// Preview in-place recall consequences without changing the session.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallPreviewCommand {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+}
+
+impl Command for RecallPreviewCommand {
+	const NAME: &'static str = "recall_preview";
+	const TIMEOUT_MS: Option<u64> = None;
+	type Output = RecallPreviewResult;
+
+	fn decode(data: Option<Value>) -> Result<Self::Output, serde_json::Error> {
+		serde_json::from_value::<RecallPreviewResult>(data.unwrap_or_else(|| Value::Object(Map::new())))
+	}
+}
+
+/// Recall a user turn in place after the host has shown and confirmed the preview.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecallCommand {
+	#[serde(rename = "entryId")]
+	pub entry_id: String,
+}
+
+impl Command for RecallCommand {
+	const NAME: &'static str = "recall";
+	const TIMEOUT_MS: Option<u64> = Some(600000);
+	type Output = RecallResult;
+
+	fn decode(data: Option<Value>) -> Result<Self::Output, serde_json::Error> {
+		serde_json::from_value::<RecallResult>(data.unwrap_or_else(|| Value::Object(Map::new())))
 	}
 }
 

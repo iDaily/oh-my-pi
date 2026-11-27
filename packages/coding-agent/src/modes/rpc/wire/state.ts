@@ -31,6 +31,17 @@ export const stateDefs = {
 		"'off' | 'progress' | 'events'",
 		"Forwarded subagent frames: none, lifecycle and progress, or also raw session events.",
 	),
+	RecallFileAction: { path: "string", action: "'restore' | 'delete'", added: "number.integer", removed: "number.integer" },
+	RecallWarning: { tool: "string", summary: "string" },
+	RecallFileFailure: { path: "string", error: "string" },
+	RecallPlan: { entryId: "string", turns: "number.integer", files: "RecallFileAction[]", warnings: "RecallWarning[]" },
+	RecallResult: {
+		cancelled: "boolean",
+		plan: "RecallPlan",
+		"editorText?": "string",
+		restored: "RecallFileAction[]",
+		failed: "RecallFileFailure[]",
+	},
 	AgentSource: "'bundled' | 'user' | 'project'",
 	SubagentStatus: "'pending' | 'running' | 'completed' | 'failed' | 'aborted'",
 

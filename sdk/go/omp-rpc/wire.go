@@ -2226,6 +2226,145 @@ func (v *SubagentSubscriptionLevel) UnmarshalJSON(data []byte) error {
 	return unknownValue("SubagentSubscriptionLevel", s)
 }
 
+type RecallFileAction struct {
+	Path    string                 `json:"path"`
+	Action  RecallFileActionAction `json:"action"`
+	Added   int64                  `json:"added"`
+	Removed int64                  `json:"removed"`
+}
+
+func (v *RecallFileAction) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallFileAction", v.decodeFrom)
+}
+
+func (v *RecallFileAction) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallFileAction
+	d := fieldDecoder{raw: raw, owner: "RecallFileAction"}
+	d.required("path", &out.Path)
+	d.required("action", &out.Action)
+	d.required("added", &out.Added)
+	d.required("removed", &out.Removed)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
+type RecallFileActionAction string
+
+const (
+	RecallFileActionActionRestore RecallFileActionAction = "restore"
+	RecallFileActionActionDelete  RecallFileActionAction = "delete"
+)
+
+func (v *RecallFileActionAction) UnmarshalJSON(data []byte) error {
+	s, err := decodeString(data, "RecallFileActionAction")
+	if err != nil {
+		return err
+	}
+	switch value := RecallFileActionAction(s); value {
+	case RecallFileActionActionRestore, RecallFileActionActionDelete:
+		*v = value
+		return nil
+	}
+	return unknownValue("RecallFileActionAction", s)
+}
+
+type RecallWarning struct {
+	Tool    string `json:"tool"`
+	Summary string `json:"summary"`
+}
+
+func (v *RecallWarning) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallWarning", v.decodeFrom)
+}
+
+func (v *RecallWarning) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallWarning
+	d := fieldDecoder{raw: raw, owner: "RecallWarning"}
+	d.required("tool", &out.Tool)
+	d.required("summary", &out.Summary)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
+type RecallFileFailure struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+func (v *RecallFileFailure) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallFileFailure", v.decodeFrom)
+}
+
+func (v *RecallFileFailure) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallFileFailure
+	d := fieldDecoder{raw: raw, owner: "RecallFileFailure"}
+	d.required("path", &out.Path)
+	d.required("error", &out.Error)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
+type RecallPlan struct {
+	EntryID  string             `json:"entryId"`
+	Turns    int64              `json:"turns"`
+	Files    []RecallFileAction `json:"files"`
+	Warnings []RecallWarning    `json:"warnings"`
+}
+
+func (v *RecallPlan) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallPlan", v.decodeFrom)
+}
+
+func (v *RecallPlan) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallPlan
+	d := fieldDecoder{raw: raw, owner: "RecallPlan"}
+	d.required("entryId", &out.EntryID)
+	d.required("turns", &out.Turns)
+	d.required("files", &out.Files)
+	d.required("warnings", &out.Warnings)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
+type RecallResult struct {
+	Cancelled  bool                `json:"cancelled"`
+	Plan       RecallPlan          `json:"plan"`
+	Restored   []RecallFileAction  `json:"restored"`
+	Failed     []RecallFileFailure `json:"failed"`
+	EditorText *string             `json:"editorText,omitempty"`
+}
+
+func (v *RecallResult) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallResult", v.decodeFrom)
+}
+
+func (v *RecallResult) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallResult
+	d := fieldDecoder{raw: raw, owner: "RecallResult"}
+	d.required("cancelled", &out.Cancelled)
+	d.required("plan", &out.Plan)
+	d.required("restored", &out.Restored)
+	d.required("failed", &out.Failed)
+	d.optional("editorText", &out.EditorText)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
 type AgentSource string
 
 const (
@@ -9168,6 +9307,31 @@ func (v *ExportHtmlResult) decodeFrom(raw map[string]json.RawMessage) error {
 	return nil
 }
 
+type RecallPreviewResult struct {
+	EntryID  string             `json:"entryId"`
+	Turns    int64              `json:"turns"`
+	Files    []RecallFileAction `json:"files"`
+	Warnings []RecallWarning    `json:"warnings"`
+}
+
+func (v *RecallPreviewResult) UnmarshalJSON(data []byte) error {
+	return decodeWith(data, "RecallPreviewResult", v.decodeFrom)
+}
+
+func (v *RecallPreviewResult) decodeFrom(raw map[string]json.RawMessage) error {
+	var out RecallPreviewResult
+	d := fieldDecoder{raw: raw, owner: "RecallPreviewResult"}
+	d.required("entryId", &out.EntryID)
+	d.required("turns", &out.Turns)
+	d.required("files", &out.Files)
+	d.required("warnings", &out.Warnings)
+	if d.err != nil {
+		return d.err
+	}
+	*v = out
+	return nil
+}
+
 type GetBranchMessagesResult struct {
 	Messages []BranchMessage `json:"messages"`
 }
@@ -10187,6 +10351,30 @@ type SwitchSessionCommand struct {
 func (c Commands) SwitchSession(ctx context.Context, p SwitchSessionCommand) (CancellationResult, error) {
 	var out CancellationResult
 	err := c.call(ctx, "switch_session", p, 0, &out)
+	return out, err
+}
+
+// RecallPreviewCommand holds the parameters of "recall_preview".
+type RecallPreviewCommand struct {
+	EntryID string `json:"entryId"`
+}
+
+// RecallPreview sends "recall_preview": Preview in-place recall consequences without changing the session.
+func (c Commands) RecallPreview(ctx context.Context, p RecallPreviewCommand) (RecallPreviewResult, error) {
+	var out RecallPreviewResult
+	err := c.call(ctx, "recall_preview", p, 0, &out)
+	return out, err
+}
+
+// RecallCommand holds the parameters of "recall".
+type RecallCommand struct {
+	EntryID string `json:"entryId"`
+}
+
+// Recall sends "recall": Recall a user turn in place after the host has shown and confirmed the preview.
+func (c Commands) Recall(ctx context.Context, p RecallCommand) (RecallResult, error) {
+	var out RecallResult
+	err := c.call(ctx, "recall", p, 600*time.Second, &out)
 	return out, err
 }
 

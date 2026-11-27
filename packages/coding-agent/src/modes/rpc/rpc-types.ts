@@ -334,6 +334,8 @@ export type RpcCommand =
 	  }
 	| { id?: string; type: "branch"; entryId: string; interrupt?: boolean }
 	| { id?: string; type: "fork"; entryId?: string }
+	| { id?: string; type: "recall_preview"; entryId: string }
+	| { id?: string; type: "recall"; entryId: string }
 	| { id?: string; type: "navigate_tree"; entryId: string; summarize?: boolean; customInstructions?: string }
 	| { id?: string; type: "abort_branch_summary" }
 	| { id?: string; type: "set_label"; entryId: string; label?: string }
@@ -1212,6 +1214,33 @@ export interface RpcNavigateTreeResult {
 	aborted?: boolean;
 	/** The target was a user message: its text, for the editor (the leaf moved to its parent). */
 	editorText?: string;
+}
+
+export interface RpcRecallFileAction {
+	path: string;
+	action: "restore" | "delete";
+	added: number;
+	removed: number;
+}
+
+export interface RpcRecallWarning {
+	tool: string;
+	summary: string;
+}
+
+export interface RpcRecallPlan {
+	entryId: string;
+	turns: number;
+	files: RpcRecallFileAction[];
+	warnings: RpcRecallWarning[];
+}
+
+export interface RpcRecallResult {
+	cancelled: boolean;
+	plan: RpcRecallPlan;
+	editorText?: string;
+	restored: RpcRecallFileAction[];
+	failed: Array<{ path: string; error: string }>;
 }
 
 /** `remove_queued_message` result. */
@@ -2929,6 +2958,8 @@ export type RpcResponse =
 			command: "resume_after_ask_reanswer";
 			success: true;
 	  }
+	| { id?: string; type: "response"; command: "recall_preview"; success: true; data: RpcRecallPlan }
+	| { id?: string; type: "response"; command: "recall"; success: true; data: RpcRecallResult }
 	| { id?: string; type: "response"; command: "navigate_tree"; success: true; data: RpcNavigateTreeResult }
 	| { id?: string; type: "response"; command: "abort_branch_summary"; success: true }
 	| { id?: string; type: "response"; command: "set_label"; success: true }

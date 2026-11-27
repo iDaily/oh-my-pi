@@ -3415,6 +3415,28 @@ export async function runRpcMode(session: AgentSession, options: RpcModeOptions 
 				return success(id, result.type, result.data);
 			}
 
+			case "recall_preview": {
+				if (session.isBusyForSnapshot) return error(id, "recall_preview", new SessionBusyError("preview recall").message, "session_busy");
+				const plan = await session.previewRecall(command.entryId);
+				return success(id, "recall_preview", plan);
+			}
+
+			case "recall": {
+				if (session.isBusyForSnapshot) return error(id, "recall", new SessionBusyError("recall").message, "session_busy");
+				const result = await session.recallTurn(command.entryId, { confirmed: true });
+				if (!result.cancelled) {
+					await emitAvailableCommandsUpdate();
+					emitSessionInfoUpdate();
+				}
+				return success(id, "recall", {
+					cancelled: result.cancelled,
+					plan: result.plan,
+					editorText: result.editorText,
+					restored: result.restored,
+					failed: result.failed,
+				});
+			}
+
 			case "navigate_tree": {
 				if (typeof command.entryId !== "string") return error(id, "navigate_tree", "entryId must be a string");
 				// Validation first: a refused navigation must not cancel the running side question or touch the goal.

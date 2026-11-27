@@ -22,5 +22,5 @@ export function isEvalBridgeToolCall(origin: object): boolean {
  * yield needs direct loop events to finalize the delegated task.
  */
 export function isEvalBridgeToolCallable(tool: Pick<AgentTool, "name">): boolean {
-	return tool.name !== "checkpoint" && tool.name !== "rewind" && tool.name !== "yield";
+	return tool.name !== "checkpoint" && tool.name !== "rewind" && tool.name !== "yield" && tool.name !== "undo_turn";
 }

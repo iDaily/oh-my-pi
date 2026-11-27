@@ -749,6 +749,28 @@
 				"clientOmit": []
 			},
 			{
+				"name": "recall_preview",
+				"doc": "Preview in-place recall consequences without changing the session.",
+				"params": "RecallPreviewParams",
+				"result": "RecallPreviewResult",
+				"nullable": false,
+				"unwrap": null,
+				"timeoutMs": null,
+				"completion": null,
+				"clientOmit": []
+			},
+			{
+				"name": "recall",
+				"doc": "Recall a user turn in place after the host has shown and confirmed the preview.",
+				"params": "RecallParams",
+				"result": "RecallResult",
+				"nullable": false,
+				"unwrap": null,
+				"timeoutMs": 600000,
+				"completion": null,
+				"clientOmit": []
+			},
+			{
 				"name": "branch",
 				"doc": "Branch the session at an entry.",
 				"params": "BranchParams",
@@ -2618,6 +2640,124 @@
 			],
 			"type": "string",
 			"description": "Forwarded subagent frames: none, lifecycle and progress, or also raw session events."
+		},
+		"RecallFileAction": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"type": "string"
+				},
+				"action": {
+					"enum": [
+						"restore",
+						"delete"
+					],
+					"type": "string"
+				},
+				"added": {
+					"type": "integer"
+				},
+				"removed": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"path",
+				"action",
+				"added",
+				"removed"
+			]
+		},
+		"RecallWarning": {
+			"type": "object",
+			"properties": {
+				"tool": {
+					"type": "string"
+				},
+				"summary": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"tool",
+				"summary"
+			]
+		},
+		"RecallFileFailure": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"type": "string"
+				},
+				"error": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"path",
+				"error"
+			]
+		},
+		"RecallPlan": {
+			"type": "object",
+			"properties": {
+				"entryId": {
+					"type": "string"
+				},
+				"turns": {
+					"type": "integer"
+				},
+				"files": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallFileAction"
+					}
+				},
+				"warnings": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallWarning"
+					}
+				}
+			},
+			"required": [
+				"entryId",
+				"turns",
+				"files",
+				"warnings"
+			]
+		},
+		"RecallResult": {
+			"type": "object",
+			"properties": {
+				"cancelled": {
+					"type": "boolean"
+				},
+				"plan": {
+					"$ref": "#/$defs/RecallPlan"
+				},
+				"restored": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallFileAction"
+					}
+				},
+				"failed": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallFileFailure"
+					}
+				},
+				"editorText": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"cancelled",
+				"plan",
+				"restored",
+				"failed"
+			]
 		},
 		"AgentSource": {
 			"enum": [
@@ -8537,6 +8677,57 @@
 					"type": "string"
 				}
 			}
+		},
+		"RecallPreviewParams": {
+			"type": "object",
+			"properties": {
+				"entryId": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"entryId"
+			]
+		},
+		"RecallPreviewResult": {
+			"type": "object",
+			"properties": {
+				"entryId": {
+					"type": "string"
+				},
+				"turns": {
+					"type": "integer"
+				},
+				"files": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallFileAction"
+					}
+				},
+				"warnings": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RecallWarning"
+					}
+				}
+			},
+			"required": [
+				"entryId",
+				"turns",
+				"files",
+				"warnings"
+			]
+		},
+		"RecallParams": {
+			"type": "object",
+			"properties": {
+				"entryId": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"entryId"
+			]
 		},
 		"BranchParams": {
 			"type": "object",

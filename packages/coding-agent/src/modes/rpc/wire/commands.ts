@@ -410,6 +410,19 @@ export const rpcCommands: readonly RpcCommandSpec[] = [
 		result: "CancellationResult",
 	},
 	{
+		name: "recall_preview",
+		doc: "Preview in-place recall consequences without changing the session.",
+		params: { entryId: "string" },
+		result: { entryId: "string", turns: "number.integer", files: "RecallFileAction[]", warnings: "RecallWarning[]" },
+	},
+	{
+		name: "recall",
+		doc: "Recall a user turn in place after the host has shown and confirmed the preview.",
+		params: { entryId: "string" },
+		result: "RecallResult",
+		timeoutMs: 600_000,
+	},
+	{
 		name: "branch",
 		doc: "Branch the session at an entry.",
 		params: {

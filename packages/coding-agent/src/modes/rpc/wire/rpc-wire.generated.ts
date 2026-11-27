@@ -429,6 +429,38 @@ export type SlashCommandSource = "builtin" | "skill" | "extension" | "custom" | 
 /** Forwarded subagent frames: none, lifecycle and progress, or also raw session events. */
 export type SubagentSubscriptionLevel = "off" | "progress" | "events";
 
+export interface RecallFileAction {
+	path: string;
+	action: "restore" | "delete";
+	added: number;
+	removed: number;
+}
+
+export interface RecallWarning {
+	tool: string;
+	summary: string;
+}
+
+export interface RecallFileFailure {
+	path: string;
+	error: string;
+}
+
+export interface RecallPlan {
+	entryId: string;
+	turns: number;
+	files: RecallFileAction[];
+	warnings: RecallWarning[];
+}
+
+export interface RecallResult {
+	cancelled: boolean;
+	plan: RecallPlan;
+	restored: RecallFileAction[];
+	failed: RecallFileFailure[];
+	editorText?: string;
+}
+
 export type AgentSource = "bundled" | "user" | "project";
 
 export type SubagentStatus = "pending" | "running" | "completed" | "failed" | "aborted";
@@ -2263,6 +2295,21 @@ export interface SwitchSessionParams {
 	modelId?: string;
 }
 
+export interface RecallPreviewParams {
+	entryId: string;
+}
+
+export interface RecallPreviewResult {
+	entryId: string;
+	turns: number;
+	files: RecallFileAction[];
+	warnings: RecallWarning[];
+}
+
+export interface RecallParams {
+	entryId: string;
+}
+
 export interface BranchParams {
 	entryId: string;
 	/** Stop the active turn and discard queued input before branching. */
@@ -2468,6 +2515,8 @@ export interface RpcWireCommands {
 	get_session_lease: { params: GetSessionLeaseParams; result: GetSessionLeaseResult };
 	export_html: { params: ExportHtmlParams; result: ExportHtmlResult };
 	switch_session: { params: SwitchSessionParams; result: CancellationResult };
+	recall_preview: { params: RecallPreviewParams; result: RecallPreviewResult };
+	recall: { params: RecallParams; result: RecallResult };
 	branch: { params: BranchParams; result: BranchResult };
 	fork: { params: ForkParams; result: CancellationResult };
 	navigate_tree: { params: NavigateTreeParams; result: NavigateTreeResult };
