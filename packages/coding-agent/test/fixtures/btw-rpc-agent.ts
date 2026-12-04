@@ -16,8 +16,10 @@ import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manage
 // containing "slow" streams one chunk, then waits for its abort signal, where it writes
 // `btw-aborted` and emits a late chunk that must never reach the host; "fail" rejects;
 // a question containing "steer" answers with an `<inject>` block only when its prompt carries the
-// btw.inject steering instruction (`BTW_INJECT=1` turns the setting on); anything else streams two
-// chunks naming the number of replayed context messages.
+// btw.inject steering instruction (`BTW_INJECT=1` turns the setting on, or the `btw` command sets
+// `inject`); a prompt carrying the `</inject>` instruction (checked first: its example mentions a
+// failing build) streams a steering block; anything else streams two chunks naming the number of
+// replayed context messages.
 const cwd = process.cwd();
 const authStorage = await AuthStorage.create(path.join(cwd, "auth.db"));
 authStorage.keys.setRuntime("anthropic", "test-key");
@@ -69,6 +71,11 @@ session.runEphemeralTurn = async args => {
 			timestamp: Date.now(),
 		},
 	});
+	if (args.promptText.includes("</inject>")) {
+		const text = "Draft below.\n<inject>\tFix the build first.  </inject>";
+		args.onTextDelta?.(text);
+		return reply(text);
+	}
 	if (args.promptText.includes("steer")) {
 		const instructed = args.promptText.includes("<inject>");
 		return reply(instructed ? "Try this: <inject>Fix the failing build first.</inject>" : "Fix the build first.");

@@ -172,7 +172,7 @@ export function startMemoryStartupTask(options: {
 }
 
 interface MemoryInstructionSession {
-	sessionManager: Pick<AgentSession["sessionManager"], "getSessionFile">;
+	sessionManager: Pick<AgentSession["sessionManager"], "getSessionFile" | "getBranch" | "appendCustomEntry">;
 	agent?: { state: { messages: readonly unknown[] } };
 }
 
@@ -202,6 +202,52 @@ const memoryToolDeveloperInstructionsByRoot = new Map<string, MemoryToolDevelope
 
 function getMemoryInstructionSessionFile(session: MemoryInstructionSession): string | undefined {
 	return session.sessionManager.getSessionFile() ?? undefined;
+}
+
+// The session's branch records the snapshot its prompt was built from, so a resumed
+// process reuses it instead of rereading files another session may have changed.
+const MEMORY_SNAPSHOT_ENTRY_TYPE = "memory-snapshot";
+
+// The memory root is recorded with the snapshot: a session moved to another project must not reuse the old one.
+interface PersistedMemoryToolDeveloperInstructionsSnapshot extends MemoryToolDeveloperInstructionsSnapshot {
+	root: string;
+}
+
+function isPersistedMemoryToolDeveloperInstructionsSnapshot(
+	value: unknown,
+): value is PersistedMemoryToolDeveloperInstructionsSnapshot {
+	if (typeof value !== "object" || value === null) return false;
+	const { root, summary, learned, notes } = value as {
+		root?: unknown;
+		summary?: unknown;
+		learned?: unknown;
+		notes?: unknown;
+	};
+	// `notes` is absent on snapshots recorded before it was persisted.
+	return (
+		typeof root === "string" &&
+		typeof summary === "string" &&
+		typeof learned === "string" &&
+		(notes === undefined || typeof notes === "string")
+	);
+}
+
+/** The latest recorded snapshot on the branch for `root`; an empty record (after `clear`) yields undefined. */
+function readPersistedMemoryToolDeveloperInstructionsSnapshot(
+	session: MemoryInstructionSession,
+	root: string,
+): MemoryToolDeveloperInstructionsSnapshot | undefined {
+	const branch = session.sessionManager.getBranch();
+	for (let i = branch.length - 1; i >= 0; i--) {
+		const entry = branch[i];
+		if (entry.type === "custom" && entry.customType === MEMORY_SNAPSHOT_ENTRY_TYPE) {
+			if (!isPersistedMemoryToolDeveloperInstructionsSnapshot(entry.data) || entry.data.root !== root) {
+				return undefined;
+			}
+			return { notes: entry.data.notes ?? "", summary: entry.data.summary, learned: entry.data.learned };
+		}
+	}
+	return undefined;
 }
 
 async function readMemoryToolDeveloperInstructionsSnapshot(
@@ -328,7 +374,10 @@ function cacheMemoryToolDeveloperInstructions(
  * `/memory clear`.
  */
 export function clearMemoryToolDeveloperInstructionsCache(session: MemoryInstructionSession | undefined): void {
-	if (session) memoryToolDeveloperInstructionsBySession.delete(session);
+	if (!session) return;
+	memoryToolDeveloperInstructionsBySession.delete(session);
+	// An empty record ends the recorded snapshot, so a resumed process rereads the files.
+	session.sessionManager.appendCustomEntry(MEMORY_SNAPSHOT_ENTRY_TYPE);
 }
 
 /**
@@ -354,11 +403,24 @@ export async function refreshMemoryToolDeveloperInstructionsCacheAfterStartup(
 	const root = getMemoryRoot(agentDir, cwd);
 	const current = await readMemoryToolDeveloperInstructionsSnapshot(root, settings);
 	if (memoryConversationStarted(session)) return;
-	const baseline = memoryToolDeveloperInstructionsByRoot.get(root);
+	// This session's own record comes first: the per-root baseline is shared, and another session under
+	// the same root may have replaced it since this session's first build.
+	const recorded = readPersistedMemoryToolDeveloperInstructionsSnapshot(session, root);
 	const cachedSnapshot = cached && cached.sessionFile === sessionFile ? cached.snapshot : undefined;
-	const learned = cachedSnapshot?.learned ?? baseline?.learned ?? "";
-	const notes = cachedSnapshot?.notes ?? baseline?.notes ?? "";
+	const baseline = memoryToolDeveloperInstructionsByRoot.get(root);
+	const learned = recorded?.learned ?? cachedSnapshot?.learned ?? baseline?.learned ?? "";
+	// A snapshot recorded before notes were persisted reads back as "": keep the notes this session built with.
+	const notes = recorded?.notes || cachedSnapshot?.notes || baseline?.notes || "";
 	const snapshot = current ? { notes, summary: current.summary, learned } : undefined;
+	// Record only a change: the first build may have recorded this snapshot under the pre-session cache key.
+	if (
+		snapshot &&
+		(recorded?.summary !== snapshot.summary ||
+			recorded?.learned !== snapshot.learned ||
+			recorded?.notes !== snapshot.notes)
+	) {
+		session.sessionManager.appendCustomEntry(MEMORY_SNAPSHOT_ENTRY_TYPE, { root, ...snapshot });
+	}
 	cacheMemoryToolDeveloperInstructions(session, sessionFile, snapshot, settings);
 }
 
@@ -386,7 +448,14 @@ export async function buildMemoryToolDeveloperInstructions(
 	const cached = memoryToolDeveloperInstructionsBySession.get(session);
 	if (cached && cached.sessionFile === sessionFile) return cached.value;
 
-	const snapshot = await readMemoryToolDeveloperInstructionsSnapshot(root, settings);
+	const persisted = readPersistedMemoryToolDeveloperInstructionsSnapshot(session, root);
+	const snapshot = persisted ?? (await readMemoryToolDeveloperInstructionsSnapshot(root, settings));
+	if (!persisted && snapshot) {
+		session.sessionManager.appendCustomEntry(MEMORY_SNAPSHOT_ENTRY_TYPE, { root, ...snapshot });
+	}
+	// The per-root baseline is shared across sessions: only a fresh read of the files may set it, never one
+	// session's recorded snapshot.
+	if (!persisted) memoryToolDeveloperInstructionsByRoot.set(root, snapshot);
 	return cacheMemoryToolDeveloperInstructions(session, sessionFile, snapshot, settings);
 }
 
@@ -1430,11 +1499,14 @@ async function completeMemoryPrompt(
 					// OpenAI chat-completions owns its transient retries in the HTTP
 					// transport; never restart that budget at the provider/oneshot layers.
 					maxHttpAttempts: model.api === "openai-completions" ? 3 : undefined,
-					onAttempt: message => journal?.(message, request.input),
 				},
 			);
 		},
-		{ provider: model.provider, maxAttempts: model.api === "openai-completions" ? 1 : undefined },
+		{
+			provider: model.provider,
+			maxAttempts: model.api === "openai-completions" ? 1 : undefined,
+			onAttempt: message => journal?.(message, request.input),
+		},
 	);
 }
 

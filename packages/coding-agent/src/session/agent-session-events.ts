@@ -1,6 +1,7 @@
 import type { AgentEvent, AgentMessage, ThinkingLevel } from "@oh-my-pi/pi-agent-core";
 import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
 import type { Effort } from "@oh-my-pi/pi-ai";
+import type { RichText } from "@oh-my-pi/pi-wire";
 import type { Rule } from "../capability/rule";
 import type { RetryErrorUpdate } from "../extensibility/shared-events";
 import type { Goal } from "../tools/details/goal";
@@ -129,6 +130,8 @@ export interface QueueDisplaySnapshot {
 	steering: readonly string[];
 	followUp: readonly string[];
 	liveSteered: number;
+	/** Exact documents behind the labels; absent when every chip is plain text. */
+	richText?: { steering: readonly RichText[]; followUp: readonly RichText[] };
 }
 
 /**
