@@ -184,7 +184,7 @@ describe("AgentSession queue_update events", () => {
 		const { target, updates, running } = await claimLiveSteer(true);
 		await running;
 
-// The display snapshot never drops the steer: the run ends without recording it, so it is restored to
+		// The display snapshot never drops the steer: the run ends without recording it, so it is restored to
 		// the steering queue, and that restore is announced (liveSteered 0). The structured lanes do announce
 		// the transcript arrival — a claimed steer has no id, so it leaves them while the display still lists it.
 		expect(updates.map(update => update.display.steering)).toEqual([["use tabs"], ["use tabs"]]);
@@ -221,7 +221,7 @@ describe("AgentSession queue_update events", () => {
 		firstCall.release();
 		await prepare.reached;
 		// The claim counts as pending input during preparation, never the transient empty queue before it.
-expect(target.getQueuedMessages()).toEqual({ steering: ["STEER_CUSTOM"], followUp: [], liveSteered: 0 });
+		expect(target.getQueuedMessages()).toEqual({ steering: ["STEER_CUSTOM"], followUp: [], liveSteered: 0 });
 		expect(target.getQueuedMessages()).toMatchObject(updates.at(-1)!.display);
 		expect({ ...queueTexts(updates.at(-1)!), liveSteered: 0 }).toEqual(target.getQueuedMessages());
 
@@ -240,7 +240,7 @@ expect(target.getQueuedMessages()).toEqual({ steering: ["STEER_CUSTOM"], followU
 		await secondCall.reached;
 		await steerCleared.promise;
 		const steerRecorded = { steering: [], followUp: ["FOLLOW_CUSTOM"], liveSteered: 0 };
-expect(target.getQueuedMessages()).toEqual(steerRecorded);
+		expect(target.getQueuedMessages()).toEqual(steerRecorded);
 		expect(updates.at(-1)!.display).toEqual(steerRecorded);
 		expect({ ...queueTexts(updates.at(-1)!), liveSteered: 0 }).toEqual(steerRecorded);
 		expect(updates.at(-1)!.steering).toEqual([]);

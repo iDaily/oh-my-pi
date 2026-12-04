@@ -2499,8 +2499,7 @@ export async function runRootCommand(
 				const previous = desktopPreset;
 				if (previous) {
 					cfgModelRoles.clearOverride(settingsInstance);
-					if (previous.defaultThinkingLevel !== undefined)
-						cfgDefaultThinkingLevel.clearOverride(settingsInstance);
+					if (previous.defaultThinkingLevel !== undefined) cfgDefaultThinkingLevel.clearOverride(settingsInstance);
 				}
 				desktopPreset = restoreSessionPreset(settingsInstance, manager);
 				if (!previous && !desktopPreset) return false;
@@ -2692,9 +2691,7 @@ export async function runRootCommand(
 			const { runRpcMode } = await import("./modes/rpc/rpc-mode");
 			const advisorConfigWarnings = session.getAdvisorConfigWarnings();
 			if (advisorConfigWarnings.length > 0) {
-				session.configWarnings.push(
-					`WATCHDOG.yml: ${sanitizeDisplayWarnings(advisorConfigWarnings).join("; ")}`,
-				);
+				session.configWarnings.push(`WATCHDOG.yml: ${sanitizeDisplayWarnings(advisorConfigWarnings).join("; ")}`);
 			}
 			for (const notify of notifs) {
 				if (notify && notify.kind !== "info") session.configWarnings.push(notify.message);
