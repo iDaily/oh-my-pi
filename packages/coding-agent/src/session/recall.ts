@@ -3,7 +3,7 @@ import * as path from "node:path";
 import type { AgentToolContext } from "@oh-my-pi/pi-agent-core";
 import type { ImageContent } from "@oh-my-pi/pi-ai";
 import { changedRegionsWithin, toLines } from "../commit/selective/attribution";
-import { ChangeJournal, type ChangeRecord, type JournalRecord } from "../commit/selective/journal";
+import { ChangeJournal, type ChangeRecord } from "../commit/selective/journal";
 import { isEnoent, prompt } from "@oh-my-pi/pi-utils";
 import { writeFileAtomically } from "../utils/atomic-file";
 import undoTurnResultTemplate from "../prompts/tools/undo-turn-result.md" with { type: "text" };
@@ -254,8 +254,8 @@ export function recallImages(images: readonly ImageContent[] | undefined): Image
 	return images ? [...images] : [];
 }
 
-export function journalRecords(records: readonly JournalRecord[]): ChangeRecord[] {
-	return records.filter((record): record is ChangeRecord => record.type === "change");
+export function journalRecords(records: readonly ChangeRecord[]): ChangeRecord[] {
+	return records.filter(record => record.type === "change");
 }
 
 export function recallTargetLabel(entry: SessionEntry): string | undefined {

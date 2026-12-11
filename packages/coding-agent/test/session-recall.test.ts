@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { removeWithRetries } from "@oh-my-pi/pi-utils";
-import { ChangeJournal, type JournalRecord } from "../src/commit/selective/journal";
+import { ChangeJournal, type ChangeRecord } from "../src/commit/selective/journal";
 import { applyRecallFiles, planRecall } from "../src/session/recall";
 import type { SessionEntry } from "../src/session/session-entries";
 
@@ -32,7 +32,7 @@ function userMessage(id: string, text: string, at: string): SessionEntry {
 async function stampChanges(journal: ChangeJournal, at: number): Promise<void> {
 	await journal.flush();
 	const records = await journal.read();
-	const stamped: JournalRecord[] = records.map(record => (record.type === "change" ? { ...record, at } : record));
+	const stamped: ChangeRecord[] = records.map(record => (record.type === "change" ? { ...record, at } : record));
 	await Bun.write(path.join(journal.dir, "changes.jsonl"), `${stamped.map(record => JSON.stringify(record)).join("\n")}\n`);
 }
 

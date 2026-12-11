@@ -85,6 +85,7 @@ import type * as VibeTools from "./vibe";
 import { WaitTool } from "./wait";
 import { isMountableAsToolCommand, resolveToolCommand, type ToolCommandState } from "./tool-commands";
 import { YieldTool } from "./yield";
+import { UndoTurnTool } from "./undo-turn";
 import { specialToolApplies } from "./special-tools";
 import {
 	cfgAskEnabled,
@@ -338,17 +339,17 @@ export interface ToolSession {
 	 * cost ledger (`appendModelUsage`) without changing advisor-local IDs.
 	 */
 	sessionManager?: Pick<SessionManager, "appendCustomEntry" | "ensureOnDisk" | "flush" | "getBranch" | "getEntries"> &
-		Partial<
-			Pick<
-				SessionManager,
-				| "getSessionId"
-				| "getLeafId"
-				| "appendModelUsage"
-				| "getArtifactsDir"
-				| "getSessionStorageDirs"
-				| "branchNavigationRevision"
-			>
-		>;
+	Partial<
+		Pick<
+			SessionManager,
+			| "getSessionId"
+			| "getLeafId"
+			| "appendModelUsage"
+			| "getArtifactsDir"
+			| "getSessionStorageDirs"
+			| "branchNavigationRevision"
+		>
+	>;
 	/**
 	 * Session-owned raw SSE capture, shared with the `/debug` report. Optional:
 	 * helper and standalone contexts without one simply forgo `/debug` capture.
@@ -555,6 +556,21 @@ export interface ToolSession {
 	setCheckpointState?: (state: CheckpointState | null) => void;
 	/** Get the most recent completed rewind, if this session just rewound a checkpoint. */
 	getLastCompletedRewind?: () => CompletedRewindState | undefined;
+	/** Recall a user turn in place. The implementation must confirm unless `confirmed` is already set by the GUI. */
+	recallTurn?(
+		entryId: string,
+		options?: { confirmed?: boolean; context?: AgentToolContext },
+	): Promise<{
+		cancelled: boolean;
+		plan: {
+			turns: number;
+			files: Array<{ path: string; action: "restore" | "delete"; added: number; removed: number }>;
+			warnings: Array<{ tool: string; summary: string }>;
+		};
+		editorText?: string;
+		restored: Array<{ path: string; action: "restore" | "delete"; added: number; removed: number }>;
+		failed: Array<{ path: string; error: string }>;
+	}>;
 
 	/**
 	 * What this conversation accumulated through its tools (snapshots, conflict
@@ -643,6 +659,7 @@ export const BUILTIN_TOOLS: Record<BuiltinToolName, ToolFactory> = {
 	reflect: MemoryReflectTool.createIf,
 	learn: LearnTool.createIf,
 	manage_skill: ManageSkillTool.createIf,
+	undo_turn: s => new UndoTurnTool(s),
 };
 
 export const HIDDEN_TOOLS: Record<HiddenToolName, ToolFactory> = {
@@ -885,8 +902,8 @@ async function buildBuiltinToolPlan(
 
 	const initialAutoFind =
 		resolveAutoFind &&
-		(requestedTools === undefined || requestedTools.includes("find")) &&
-		cfgFindEnabled.get(session.settings) === "auto"
+			(requestedTools === undefined || requestedTools.includes("find")) &&
+			cfgFindEnabled.get(session.settings) === "auto"
 			? await resolveAutoFind()
 			: undefined;
 	// An initial probe never overrides the live predicate used by reconcile.
@@ -897,11 +914,11 @@ async function buildBuiltinToolPlan(
 	const names = requestedTools?.filter(
 		name => (name in BUILTIN_TOOLS || name in HIDDEN_TOOLS) && isAllowedForCreation(name),
 	) ?? [
-		...Object.keys(BUILTIN_TOOLS).filter(isAllowedForCreation),
-		...(externalThinkingActive ? ["think"] : []),
-		...(includeYield ? ["yield"] : []),
-		...(goalModeActive ? ["goal"] : []),
-	];
+			...Object.keys(BUILTIN_TOOLS).filter(isAllowedForCreation),
+			...(externalThinkingActive ? ["think"] : []),
+			...(includeYield ? ["yield"] : []),
+			...(goalModeActive ? ["goal"] : []),
+		];
 	return { requestedTools, names, isAllowed: isToolAllowed };
 }
 
