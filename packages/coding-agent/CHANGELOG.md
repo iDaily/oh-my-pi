@@ -8,6 +8,10 @@
 
 - RPC hosts can inspect background-job output streams, change a child agent's model or effort, render extension panels, and relay model controls to a writable collaboration host.
 
+### Changed
+
+- Microphone dictation defaults to multilingual Whisper small and Speech settings include a Speech-to-Text Language choice (Auto, Chinese, English), defaulting to Chinese
+
 ### Fixed
 
 - Desktop session presets survive reopening and stay scoped to their conversation. Configuration migrations offer failed items for retry.

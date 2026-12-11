@@ -14,7 +14,7 @@ import { resolveSttModelSpec, type SttModelKey } from "./models";
 import { evaluateSubmitTrigger } from "./submit-trigger";
 import { encodePcm16Wav, floatToPcm16, rmsLevel } from "./wav";
 
-import { cfgSttLanguage, cfgSttSubmitTrigger } from "./settings";
+import { cfgSttLanguage, cfgSttSubmitTrigger, sttLanguageToken } from "./settings";
 
 export type SttState = "idle" | "recording" | "transcribing";
 
@@ -367,7 +367,7 @@ export class STTController {
 				if (cfgOffline.get(this.#settings) && model.provider !== this.#getSessionProvider?.()) {
 					throw new Error("Dictation is unavailable: the active session provider changed in offline mode.");
 				}
-				const language = cfgSttLanguage.get(this.#settings);
+				const language = sttLanguageToken(cfgSttLanguage.get(this.#settings));
 				return transcribeAudio(
 					model,
 					{
@@ -440,7 +440,7 @@ export class STTController {
 	}
 
 	async #startStreaming(editor: SttTarget, options: SttCallbacks, modelKey: SttModelKey): Promise<void> {
-		const language = cfgSttLanguage.get(this.#settings);
+		const language = sttLanguageToken(cfgSttLanguage.get(this.#settings));
 		this.#streamEditor = editor;
 		this.#streamCallbacks = options;
 		this.#streamCommitted = false;

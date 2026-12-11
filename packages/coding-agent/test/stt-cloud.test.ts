@@ -82,7 +82,7 @@ describe("STTController cloud transcription", () => {
 	});
 
 	it("buffers microphone PCM into a valid mono 16-bit WAV and commits the cloud transcript", async () => {
-		cfgSttLanguage.set(settings, "en");
+		cfgSttLanguage.set(settings, "english");
 		const transcribe = vi.spyOn(transcription, "transcribeAudio").mockResolvedValue({
 			text: "cloud transcript",
 			usage: ZERO_USAGE,
@@ -99,7 +99,7 @@ describe("STTController cloud transcription", () => {
 			mimeType: "audio/wav",
 			fileName: "dictation.wav",
 			responseFormat: "json",
-			language: "en",
+			language: "english",
 		});
 		expect(registry.resolver).toHaveBeenCalledWith(cloud, "session-1");
 		expect(callOptions.signal).toBeInstanceOf(AbortSignal);

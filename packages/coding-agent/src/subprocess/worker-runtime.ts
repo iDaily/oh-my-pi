@@ -361,6 +361,33 @@ export async function formatOnnxRuntimeCudaDiagnostics(
 	lines.push(`  hint: ${cudaFailureHint(metadata, error, missingFiles)}`);
 	return lines.join("\n");
 }
+/**
+ * Prepend the side runtime's own `onnxruntime-node` Windows DLL directory to
+ * `PATH` before its native binding loads. Compiled binaries extract `.node`
+ * files to a temp directory, so the default DLL search can otherwise pick an
+ * unrelated `onnxruntime.dll` from the inherited path and fail with
+ * "LoadLibrary failed" (or load a mismatched API version). No-op off Windows.
+ */
+async function prepareWindowsOnnxRuntimeDllPath(nodeModules: string): Promise<void> {
+	if (process.platform !== "win32") return;
+	const manifest = resolveRuntimeModule(nodeModules, `${ONNX_RUNTIME_NODE_PACKAGE}/package.json`);
+	if (!manifest) return;
+	const ortPackageDir = path.dirname(manifest);
+	const dllGlob = new Bun.Glob(`bin/napi-*/win32/${process.arch}/onnxruntime.dll`);
+	let dllDir: string | undefined;
+	for await (const dll of dllGlob.scan({ cwd: ortPackageDir, absolute: true, onlyFiles: true })) {
+		dllDir = path.dirname(dll);
+		break;
+	}
+	if (!dllDir) return;
+	const currentPath = process.env.PATH;
+	const normalizedDllDir = path.resolve(dllDir).toLowerCase();
+	const alreadyPresent = currentPath
+		?.split(path.delimiter)
+		.some(entry => path.resolve(entry).toLowerCase() === normalizedDllDir);
+	if (!alreadyPresent) process.env.PATH = currentPath ? `${dllDir}${path.delimiter}${currentPath}` : dllDir;
+}
+
 
 function configureTransformers<T extends ConfigurableTransformers>(transformers: T): T {
 	transformers.env.cacheDir = getTinyModelsCacheDir();
@@ -430,6 +457,7 @@ export function loadTransformersRuntime<T extends ConfigurableTransformers, K>(
 				cudaRepairError = errorMessage(repairError);
 			}
 			const entry = await prepareInstalledRuntime(installedDir, TRANSFORMERS_PACKAGE);
+			await prepareWindowsOnnxRuntimeDllPath(path.join(installedDir, "node_modules"));
 			const require_ = createRequire(entry);
 			return attachTransformersRuntimeMetadata(configureTransformers(require_(entry) as T), {
 				__ompRuntimeNodeModules: path.join(installedDir, "node_modules"),

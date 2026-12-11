@@ -181,11 +181,10 @@ export const STT_MODELS = [
 ] as const satisfies readonly SttModelSpec[];
 
 /**
- * SoTA default — Fluid Speech Pro (sherpa-onnx), a post-trained Parakeet TDT
- * 0.6B v3: #2 open model on the Open ASR Leaderboard and the best under 1B,
- * decoding dictation dozens of times faster than real time on a CPU.
+ * Default local dictation model. Whisper small is multilingual and honors
+ * `stt.language`; Fluid Speech Pro covers 25 European languages and has no Chinese.
  */
-export const DEFAULT_STT_MODEL_KEY = "fluid-speech-pro";
+export const DEFAULT_STT_MODEL_KEY = "whisper-small";
 
 export type SttModelKey = (typeof STT_MODELS)[number]["key"];
 
@@ -206,8 +205,8 @@ type MissingSttModelValue = Exclude<SttModelKey, (typeof STT_MODEL_VALUES)[numbe
 type ExtraSttModelValue = Exclude<(typeof STT_MODEL_VALUES)[number], SttModelKey>;
 const STT_MODEL_VALUES_MATCH_REGISTRY: MissingSttModelValue extends never
 	? ExtraSttModelValue extends never
-		? true
-		: never
+	? true
+	: never
 	: never = true;
 void STT_MODEL_VALUES_MATCH_REGISTRY;
 

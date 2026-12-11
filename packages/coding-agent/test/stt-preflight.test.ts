@@ -212,7 +212,7 @@ describe("STTController preflight", () => {
 		warmup();
 		const { toggle, notifications } = setup({ ...registry, getAvailable: () => [], getAll: () => [] });
 		await toggle();
-		expect(asrClient.sttClient.startStream).toHaveBeenCalledWith("fluid-speech-pro", expect.anything());
+		expect(asrClient.sttClient.startStream).toHaveBeenCalledWith("whisper-small", expect.anything());
 		expect(notifications.showWarning).toHaveBeenCalledWith(
 			"Dictation model missing/model not found; using the built-in local model",
 		);

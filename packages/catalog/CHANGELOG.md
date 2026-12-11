@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The dictation role now defaults to multilingual Whisper small instead of Fluid Speech Pro, which has no Chinese
+
+
 ## [19.4.3] - 2026-12-04
 
 ### Added

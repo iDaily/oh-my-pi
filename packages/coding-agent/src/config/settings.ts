@@ -470,13 +470,15 @@ const PHONON_VOICE_FOR_KOKORO_PREFIX: Record<string, string> = {
 /** Retired local speech models and the catalog model that replaced each. */
 const RETIRED_LOCAL_SPEECH_MODELS: Record<string, string> = {
 	"local/kokoro": "local/phonon-31m",
-	"local/parakeet-tdt-0.6b-v3": "local/fluid-speech-pro",
+	"local/parakeet-tdt-0.6b-v3": "local/whisper-small",
+	"local/fluid-speech-pro": "local/whisper-small",
 };
 
 /**
  * Local speech models were replaced in place: Kokoro-82M by Phonon 31M (TTS)
- * and Parakeet TDT 0.6B v3 by Fluid Speech Pro (dictation). Rewrite the
- * `speech`/`dictation` roles and their fallback chains to the successors, and
+ * and the European-only dictation models (Parakeet TDT 0.6B v3, Fluid Speech Pro)
+ * by multilingual Whisper small. Rewrite the `speech`/`dictation` roles and their
+ * fallback chains to the successors, and
  * configured Kokoro voice ids (`tts.localVoice`, `speech.voice`) to the Phonon
  * voice of the same accent and gender. Handles nested and quoted-dotted sources.
  */
@@ -4038,6 +4040,27 @@ export class Settings {
 			if (sttSettings && Object.keys(sttSettings).length === 0) delete raw.stt;
 		}
 		migrateKindRoleSettings();
+
+		// stt.language used to be a free string defaulting to "en", which Whisper treated as
+		// English-only. Map the old tokens onto the enum; an absent key keeps the Chinese default.
+		{
+			const stt = isRecord(raw.stt) ? raw.stt : undefined;
+			const stored = stt && "language" in stt ? stt.language : raw["stt.language"];
+			const migrated =
+				stored === "en" || stored === "english"
+					? "english"
+					: stored === "zh" || stored === "zh-CN" || stored === "chinese"
+						? "chinese"
+						: stored === "" || stored === "auto"
+							? "auto"
+							: undefined;
+			if (migrated !== undefined && migrated !== stored) {
+				if (stt) stt.language = migrated;
+				else raw.stt = { language: migrated };
+				delete raw["stt.language"];
+			}
+		}
+
 
 		// The old web-provider migration persisted this pair of fuzzy defaults.
 		// Qualified selectors are now exact, so replace the pair without changing

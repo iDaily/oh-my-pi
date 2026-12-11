@@ -1076,12 +1076,12 @@ describe("ACP agent", () => {
 				speechSpeed: "speech.speed",
 			},
 			defaults: {
-				speechToTextModel: "local/fluid-speech-pro",
+				speechToTextModel: "local/whisper-small",
 				textToSpeechModel: "local/phonon-31m",
 				voice: "harper",
 				speed: 1,
 			},
-			speechToText: { setting: "modelRoles.dictation", defaultValue: "local/fluid-speech-pro" },
+			speechToText: { setting: "modelRoles.dictation", defaultValue: "local/whisper-small" },
 			textToSpeech: {
 				modelSetting: "modelRoles.speech",
 				voiceSetting: "tts.localVoice",

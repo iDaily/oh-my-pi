@@ -191,8 +191,8 @@ const migrationCases: MigrationCase[] = [
 		{
 			"tts.localVoice": "edwin",
 			"speech.voice": "harper",
-			modelRoles: { speech: "local/phonon-31m", dictation: "local/fluid-speech-pro" },
-			"retry.fallbackChains": { dictation: ["local/fluid-speech-pro", "openai/gpt-transcribe"] },
+			modelRoles: { speech: "local/phonon-31m", dictation: "local/whisper-small" },
+			"retry.fallbackChains": { dictation: ["local/whisper-small", "openai/gpt-transcribe"] },
 		},
 	],
 	[
@@ -364,7 +364,7 @@ describe("Settings", () => {
 		await linkConfig(midPath);
 		return { finalPath, midPath };
 	};
-	const silenceWarnings = () => vi.spyOn(logger, "warn").mockImplementation(() => {});
+	const silenceWarnings = () => vi.spyOn(logger, "warn").mockImplementation(() => { });
 
 	describe("main config file selection", () => {
 		it("loads, updates, and clones onto an existing config.yaml without creating config.yml", async () => {
@@ -776,8 +776,8 @@ describe("Settings", () => {
 				race === "file"
 					? undefined
 					: interceptOnce("stat", canonicalRaceTarget, () =>
-							fs.rmSync(raceTarget, { recursive: true, force: true }),
-						);
+						fs.rmSync(raceTarget, { recursive: true, force: true }),
+					);
 
 			cfgSetupVersion.set(settings, 15);
 			if (target.includes("..") && symlinkDotsCollapseLexically) {

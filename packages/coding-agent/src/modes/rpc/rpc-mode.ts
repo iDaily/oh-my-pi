@@ -56,7 +56,7 @@ import { cfgPlanDefaultOnStartup, cfgPlanEnabled } from "../../plan-mode/setting
 import { chatConfig, isChatSession } from "../../session/chat-session";
 import { resolveScheduleWhen } from "../../session/scheduled-prompts";
 import { cfgChatSettings } from "../../session/chat-settings";
-import { cfgSttLanguage } from "../../stt/settings";
+import { cfgSttLanguage, sttLanguageToken } from "../../stt/settings";
 import { cfgSpeechVoice } from "../../tts/settings";
 import { getAvailableThemesWithPaths, getResolvedThemeColors } from "../../ui/theme/service";
 import { buildCopyTargets } from "../view-model/overlays/copy-targets";
@@ -4849,9 +4849,9 @@ export async function runRpcMode(session: AgentSession, options: RpcModeOptions 
 					const pool = roleCandidatePool("dictation", session.settings, session.modelRegistry);
 					const selectedId = resolveRoleChain("dictation", session.settings, pool)[0]?.model.id;
 					const modelKey = resolveSttModelSpec(selectedId).key;
-					const language = cfgSttLanguage.get(session.settings);
+					const language = sttLanguageToken(cfgSttLanguage.get(session.settings));
 					const text = await sttClient.transcribe(modelKey, samples, {
-						language: language || undefined,
+						language,
 					});
 					return success(id, "transcribe_audio", { text });
 				} catch (err: unknown) {
