@@ -29,6 +29,7 @@ This repo contains multiple packages, but **`packages/coding-agent/`** is the pr
 - A request to address or fix PR feedback permits drafting replies, not posting them without confirmation. A request only to get or check comments is read-only.
 - When authorized to resolve review feedback, MUST verify the fix, obtain approval for a factual reply citing the change and verification, and post it in the existing thread before resolving. NEVER resolve if the reply is unapproved or posting fails.
 - Permission to work on a PR does not authorize unrelated comments or issue creation.
+- After a feature or bugfix is done and verified, MUST commit and push to GitHub without waiting for a separate commit request. The commit message MUST state what this change added or fixed. Push only this checkout's `origin`. NEVER push to `upstream`.
 
 ### Pull requests
 
