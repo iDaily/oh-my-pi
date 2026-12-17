@@ -75,9 +75,29 @@ describe("manage_skill execute", () => {
 
 	const tool = () => ManageSkillTool.createIf(makeSession({ "autolearn.enabled": true }))!;
 
-	it("create writes the managed SKILL.md; delete removes it", async () => {
+	it("create records a candidate and writes the skill only on a later session's match", async () => {
 		const file = path.join(getManagedSkillsDir(), "demo", "SKILL.md");
-		await tool().execute("1", { action: "create", name: "demo", description: "When to demo.", body: "# Demo" });
+		const sighting = {
+			description: "When to demo.",
+			body: "# Demo",
+			trigger: "the demo procedure is needed again",
+			steps: ["prepare the demo", "run the demo"],
+		};
+		const first = await tool().execute("1", { action: "create", name: "demo", ...sighting });
+		const firstText = first.content.map(part => (part.type === "text" ? part.text : "")).join("");
+		expect(firstText).toMatch(/Recorded candidate/);
+		expect(await Bun.file(file).exists()).toBe(false);
+
+		const retry = await tool().execute("1b", { action: "create", name: "demo", ...sighting });
+		expect(retry.content.map(part => (part.type === "text" ? part.text : "")).join("")).toMatch(/same session/);
+		expect(await Bun.file(file).exists()).toBe(false);
+
+		const second = await new ManageSkillTool(() => Promise.resolve(), "session-2").execute("1c", {
+			action: "create",
+			name: "demo",
+			...sighting,
+		});
+		expect(second.content.map(part => (part.type === "text" ? part.text : "")).join("")).toMatch(/Promoted/);
 		expect(await Bun.file(file).exists()).toBe(true);
 
 		await tool().execute("2", { action: "delete", name: "demo" });
@@ -85,17 +105,33 @@ describe("manage_skill execute", () => {
 	});
 
 	it("rejects create without a body and delete of a missing skill", async () => {
-		await expect(tool().execute("3", { action: "create", name: "nobody", description: "d" })).rejects.toThrow(
-			/requires/,
-		);
+		await expect(
+			tool().execute("3", {
+				action: "create",
+				name: "nobody",
+				description: "d",
+				trigger: "needed again",
+				steps: ["do it", "check it"],
+			}),
+		).rejects.toThrow(/requires/);
 		await expect(tool().execute("4", { action: "delete", name: "absent" })).rejects.toThrow(/does not exist/);
 	});
 
-	it("schema rejects create/update without description+body but allows delete", () => {
+	it("schema rejects create without its signature but allows a complete create and a delete", () => {
 		const schema = tool().parameters;
 		expect(schema({ action: "create", name: "x" }) instanceof type.errors).toBe(true);
 		expect(schema({ action: "update", name: "x", description: "d" }) instanceof type.errors).toBe(true);
-		expect(schema({ action: "create", name: "x", description: "d", body: "b" }) instanceof type.errors).toBe(false);
+		expect(schema({ action: "create", name: "x", description: "d", body: "b" }) instanceof type.errors).toBe(true);
+		expect(
+			schema({
+				action: "create",
+				name: "x",
+				description: "d",
+				body: "b",
+				trigger: "needed again",
+				steps: ["do it", "check it"],
+			}) instanceof type.errors,
+		).toBe(false);
 		expect(schema({ action: "delete", name: "x" }) instanceof type.errors).toBe(false);
 	});
 
@@ -120,6 +156,8 @@ describe("manage_skill execute", () => {
 			name: "demo",
 			description: "When to demo.",
 			body: "# Demo",
+			trigger: "the demo procedure is needed again",
+			steps: ["prepare the demo", "run the demo"],
 		});
 
 		// Reported as an error, not a false "Created".
@@ -156,7 +194,14 @@ describe("learn execute", () => {
 		);
 	}
 
-	const skill = { action: "create", name: "worker-host", description: "Debug stderr", body: "# Host" } as const;
+	const skill = {
+		action: "create" as const,
+		name: "worker-host",
+		description: "Debug stderr",
+		body: "# Host",
+		trigger: "a worker crashes again",
+		steps: ["inspect the host stderr", "restart the worker"],
+	};
 	const lesson = { memory: "Inspect stderr on the host.", skill };
 	const skillFile = (name: string) => Bun.file(path.join(getManagedSkillsDir(), name, "SKILL.md"));
 
@@ -167,22 +212,29 @@ describe("learn execute", () => {
 		expect(await fs.readdir(getManagedSkillsDir()).catch(() => [])).toHaveLength(0);
 	});
 
-	it("also mints a managed skill when skill payload is supplied", async () => {
+	it("records a skill candidate without writing a skill on the first sighting", async () => {
 		const result = await new LearnTool(learnSession()).execute("l2", lesson);
 		expect(remembered).toEqual([lesson.memory]);
-		expect(await skillFile(skill.name).exists()).toBe(true);
-		expect(result.details).toEqual({ skill: skill.name, action: "create" });
+		expect(await skillFile(skill.name).exists()).toBe(false);
+		expect(result.details).toEqual({ skill: skill.name, promoted: false });
 	});
 
-	it("reports both committed writes when refreshing session skills fails", async () => {
+	it("promotes a recorded candidate from a later session and reports a failed skill refresh", async () => {
+		const earlier = learnSession();
+		earlier.getSessionId = () => "sess-0";
+		await new LearnTool(earlier).execute("l-refresh-seed", {
+			memory: "Seed the candidate from an earlier session.",
+			skill,
+		});
 		const session = learnSession();
+		session.getSessionId = () => "sess-1";
 		session.refreshSkills = async () => {
 			throw new Error("prompt rebuild failed");
 		};
 		await expect(new LearnTool(session).execute("l-refresh-err", lesson)).rejects.toThrow(
-			/Lesson stored\. Created managed skill "worker-host", but refreshing session skills failed: prompt rebuild failed/,
+			/Lesson stored\. Promoted managed skill "worker-host", but refreshing session skills failed: prompt rebuild failed/,
 		);
-		expect(remembered).toEqual([lesson.memory]);
+		expect(remembered).toEqual(["Seed the candidate from an earlier session.", lesson.memory]);
 		expect(await skillFile(skill.name).exists()).toBe(true);
 	});
 
@@ -233,7 +285,7 @@ describe("learn execute", () => {
 		await expect(
 			new LearnTool(session).execute("5", {
 				memory: "lesson",
-				skill: { action: "create", name: "should-not-exist", description: "d", body: "b" },
+				skill: { action: "create", name: "should-not-exist", description: "d", body: "b", trigger: "needed", steps: ["do it", "check it"] },
 			}),
 		).rejects.toThrow("Mnemopi did not store the lesson: database or disk is full");
 		// A failed lesson must not leave a minted skill behind.

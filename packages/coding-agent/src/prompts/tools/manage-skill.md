@@ -1,6 +1,6 @@
 Managed skill: `SKILL.md` in isolated `~/.omp/agent/managed-skills`; surfaced as a normal skill in future sessions.
 
-Use: repeatable procedures worth codifying — setup sequence, debugging recipe, project-specific workflow.
+Use: a procedure seen again. A first `create` records a candidate and writes no skill; a later session whose trigger and step skeleton match promotes it. `update` and `delete` change a skill that already exists.
 User-authored skills separate; tool NEVER edits them.
 
 - `action: "create"` — fails if skill exists.

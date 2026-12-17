@@ -199,49 +199,64 @@ describe("createAgentSession skills option", () => {
 		expect(read.content.some(part => part.type === "text" && part.text.includes(heading))).toBe(true);
 	}
 
-	it("manage_skill hot-registers managed skills in the active session", async () => {
-		const session = await createSession({
-			agentDir: useHomeAgentDir(),
-			settings: skillsSettings({ "autolearn.enabled": true }),
-		});
+	const runtimeSkill = {
+		name: "runtime-managed-skill",
+		description: "Created by manage_skill during the session.",
+		body: "# Runtime Managed Skill\n\nUse this immediately.",
+		trigger: "the runtime procedure is needed again",
+		steps: ["open the managed skill", "read its steps"],
+	};
+
+	it("manage_skill records a candidate, then hot-registers it when a later session matches", async () => {
+		const settings = skillsSettings({ "autolearn.enabled": true });
+		const open = () => createSession({ agentDir: useHomeAgentDir(), settings });
+		const earlier = await open();
+		await earlier.getToolByName("manage_skill")!.execute("manage-skill-seed", { action: "create", ...runtimeSkill });
+		expect(hasSkill(earlier.skills, runtimeSkill.name)).toBe(false);
+
+		const session = await open();
 		let metadataChanges = 0;
 		session.subscribeCommandMetadataChanged(() => {
 			metadataChanges++;
 		});
 		const manageSkill = session.getToolByName("manage_skill")!;
-		await manageSkill.execute("manage-skill-create", {
-			action: "create",
-			name: "runtime-managed-skill",
-			description: "Created by manage_skill during the session.",
-			body: "# Runtime Managed Skill\n\nUse this immediately.",
-		});
-		await expectHotRegistered(session, "runtime-managed-skill", "# Runtime Managed Skill");
+		await manageSkill.execute("manage-skill-create", { action: "create", ...runtimeSkill });
+		await expectHotRegistered(session, runtimeSkill.name, "# Runtime Managed Skill");
 		expect(metadataChanges).toBe(1);
 
-		await manageSkill.execute("manage-skill-delete", { action: "delete", name: "runtime-managed-skill" });
-		expect(hasSkill(session.skills, "runtime-managed-skill")).toBe(false);
-		expect(hasSkill(getActiveSkills(), "runtime-managed-skill")).toBe(false);
+		await manageSkill.execute("manage-skill-delete", { action: "delete", name: runtimeSkill.name });
+		expect(hasSkill(session.skills, runtimeSkill.name)).toBe(false);
+		expect(hasSkill(getActiveSkills(), runtimeSkill.name)).toBe(false);
 		expect(metadataChanges).toBe(2);
 		await expect(
-			session.getToolByName("read")!.execute("read-deleted", { path: "skill://runtime-managed-skill" }),
+			session.getToolByName("read")!.execute("read-deleted", { path: `skill://${runtimeSkill.name}` }),
 		).rejects.toThrow(/Unknown skill/);
 	});
 
-	it("learn hot-registers minted managed skills in the active session", async () => {
-		const session = await createSession({
-			agentDir: useHomeAgentDir(),
-			settings: skillsSettings({ "autolearn.enabled": true, "memory.backend": "local" }),
+	const learnedSkill = {
+		name: "learned-managed-skill",
+		description: "Minted by learn during the active session.",
+		body: "# Learned Managed Skill\n\nAvailable immediately via skill://.",
+		trigger: "the learned procedure is needed again",
+		steps: ["open the learned skill", "follow its steps"],
+	};
+
+	it("learn hot-registers a managed skill once a later session matches the candidate", async () => {
+		const settings = skillsSettings({ "autolearn.enabled": true, "memory.backend": "local" });
+		const open = () => createSession({ agentDir: useHomeAgentDir(), settings });
+		const earlier = await open();
+		await earlier.getToolByName("learn")!.execute("learn-skill-seed", {
+			memory: "Record the candidate before the next session.",
+			skill: { action: "create", ...learnedSkill },
 		});
+		expect(hasSkill(earlier.skills, learnedSkill.name)).toBe(false);
+
+		const session = await open();
 		await session.getToolByName("learn")!.execute("learn-skill-create", {
 			memory: "Use learned-managed-skill immediately in the same session.",
-			skill: {
-				action: "create",
-				name: "learned-managed-skill",
-				description: "Minted by learn during the active session.",
-				body: "# Learned Managed Skill\n\nAvailable immediately via skill://.",
-			},
+			skill: { action: "create", ...learnedSkill },
 		});
-		await expectHotRegistered(session, "learned-managed-skill", "# Learned Managed Skill");
+		await expectHotRegistered(session, learnedSkill.name, "# Learned Managed Skill");
 	});
 
 	it.each<[string, Skill[]]>([

@@ -58,12 +58,27 @@ describe("auto-learn skill notice", () => {
 		});
 
 	async function writeSkill(session: AgentSession, action = "create", description = "Poll Apple store pickup") {
-		await session.getToolByName("manage_skill")!.execute(`call-${action}`, {
+		const tool = session.getToolByName("manage_skill");
+		if (!tool) throw new Error("manage_skill is not registered");
+		const params = {
 			action,
 			name: SKILL,
 			description,
 			body: "# Pickup watch\n\nPoll the endpoint.",
-		});
+			trigger: "an apple store pickup check is due",
+			steps: ["poll the pickup endpoint", "report the stock"],
+		};
+		// A create writes the skill only when another session already recorded the same
+		// procedure. Seed that candidate first, so this session's create is the promotion.
+		if (action === "create") {
+			const earlier = await startSession();
+			try {
+				await earlier.getToolByName("manage_skill")!.execute("seed", params);
+			} finally {
+				await earlier.dispose();
+			}
+		}
+		await tool.execute(`call-${action}`, params);
 	}
 
 	/** first turn → create the skill → second turn. */

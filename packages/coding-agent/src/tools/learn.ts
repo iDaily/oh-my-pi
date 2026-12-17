@@ -3,6 +3,7 @@ import type { AgentTool, AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import { errorMessage, prompt } from "@oh-my-pi/pi-utils";
 import { sanitizeSkillName, writeManagedSkill } from "../autolearn/managed-skills";
 import { cfgAutolearnEnabled } from "../autolearn/settings";
+import { recordSkillSighting } from "../autolearn/skill-promotion";
 import { isNameClaimedByAuthoredSkill } from "../extensibility/skills";
 import { isGlobalMemoryScopeAvailable } from "../memory-backend/global-scope";
 import { localBackend } from "../memory-backend/local-backend";
@@ -22,7 +23,20 @@ const skillField = {
 		name: type("string").describe("kebab-case skill name"),
 		description: type("string").describe("one-line description of when to use the skill"),
 		body: type("string").describe("the SKILL.md body in markdown (no frontmatter)"),
-	}).describe("also create or enhance a managed skill in the same call"),
+		"trigger?": type("string").describe(
+			"the situation that should trigger this procedure, with no paths, ids, or numbers (required for create)",
+		),
+		"steps?": type("string[]").describe(
+			"the step skeleton, one verb phrase per entry, with concrete values removed (required for create, at least two)",
+		),
+	})
+		.narrow(
+			(p, ctx) =>
+				p.action === "update" ||
+				(p.trigger !== undefined && p.steps !== undefined) ||
+				ctx.mustBe('used with both "trigger" and "steps" for "create"'),
+		)
+		.describe("also create or enhance a managed skill in the same call"),
 };
 
 const learnSchemaBase = type({ ...lessonFields, ...skillField });
@@ -78,7 +92,7 @@ export class LearnTool implements AgentTool<LearnSchema> {
 	readonly loadMode = "essential" as const;
 	readonly summary = "Capture a reusable lesson to memory (and optionally a managed skill)";
 
-	constructor(private readonly session: ToolSession) {}
+	constructor(private readonly session: ToolSession) { }
 
 	static createIf(session: ToolSession): LearnTool | null {
 		if (!cfgAutolearnEnabled.get(session.settings)) return null;
@@ -99,15 +113,40 @@ export class LearnTool implements AgentTool<LearnSchema> {
 				true,
 			);
 		}
+		const origin = { generator: "learn" as const, sessionId: this.session.getSessionId?.(), project: this.session.cwd };
 		try {
-			await writeManagedSkill({
-				...skill,
-				origin: { generator: "learn", sessionId: this.session.getSessionId?.(), project: this.session.cwd },
-			});
+			if (skill.action === "create") {
+				// Defensive: the schema narrow already requires both on create.
+				if (!skill.trigger || !skill.steps) throw new Error(`"create" requires both "trigger" and "steps".`);
+				const decision = await recordSkillSighting(skill.name, skill.description, skill.body, {
+					trigger: skill.trigger,
+					steps: skill.steps,
+					sessionId: this.session.getSessionId?.() ?? "unknown-session",
+				});
+				if (decision.kind !== "promoted") {
+					const reason =
+						decision.kind === "same-session"
+							? "The same session already recorded it, so a retry does not count as a second sighting."
+							: "A later session that hits the same trigger and step skeleton will promote it.";
+					return textResult(
+						`${memoryMessage}. Recorded candidate "${decision.candidate.name}". No skill was written. ${reason}`,
+						{ skill: decision.candidate.name, promoted: false },
+					);
+				}
+				await writeManagedSkill({
+					action: "create",
+					name: decision.candidate.name,
+					description: decision.candidate.description,
+					body: decision.candidate.body,
+					origin,
+				});
+			} else {
+				await writeManagedSkill({ ...skill, origin });
+			}
 		} catch (err) {
 			throw new Error(`${memoryMessage}, but the managed skill could not be written: ${errorMessage(err)}`);
 		}
-		const verb = skill.action === "create" ? "Created" : "Updated";
+		const verb = skill.action === "create" ? "Promoted" : "Updated";
 		try {
 			await this.session.refreshSkills?.();
 		} catch (err) {
@@ -118,6 +157,7 @@ export class LearnTool implements AgentTool<LearnSchema> {
 		return textResult(`${memoryMessage}. ${verb} managed skill "${skill.name}".`, {
 			skill: skill.name,
 			action: skill.action,
+			promoted: skill.action === "create",
 		});
 	}
 
